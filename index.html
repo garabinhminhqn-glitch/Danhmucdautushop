@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCA Crypto Tracker Pro - Danh mục 1</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{font-family:Arial,sans-serif;background:#f8f9fa;margin:0;padding:20px}
+    .container{max-width:1100px;margin:0 auto;background:white;padding:30px;border-radius:12px;box-shadow:0 5px 25px rgba(0,0,0,.12)}
+    h1,p{text-align:center;margin-bottom:15px}
+    form{display:grid;grid-template-columns:150px 250px 180px 180px 140px;gap:12px;align-items:end;margin:25px 0}
+    @media(max-width:900px){form{grid-template-columns:1fr 1fr} button{grid-column:1/-1}}
+    @media(max-width:560px){form{grid-template-columns:1fr}}
+    input,button{padding:12px 14px;border-radius:8px;border:1px solid #ddd;font-size:16px}
+    button{background:#007bff;color:white;cursor:pointer;font-weight:bold}
+    button:hover{background:#0056b3}
+    .search-container{position:relative}
+    #coin{width:100%}
+    #suggestions{position:absolute;top:100%;left:0;right:0;background:white;border:1px solid #ddd;max-height:380px;overflow-y:auto;z-index:999;border-radius:0 0 8px 8px;box-shadow:0 12px 25px rgba(0,0,0,.15)}
+    .suggestion-item{padding:12px;display:flex;align-items:center;gap:12px;cursor:pointer}
+    .suggestion-item:hover{background:#f0f8ff}
+    .suggestion-item img{width:30px;height:30px;border-radius:50%}
+    .price-display{text-align:center;font-size:1.4rem;margin:20px 0;color:#28a745;font-weight:bold}
+    table{width:100%;border-collapse:collapse;margin:30px 0;font-size:15px}
+    th,td{padding:12px;text-align:left;border-bottom:1px solid #eee}
+    th{background:#f1f1f1;font-weight:600}
+    tfoot td{font-weight:bold;background:#e9ecef}
+    .vnd-row{background:#e7f3ff !important;font-size:16px;color:#0066cc}
+    .btn-small{padding:6px 10px;font-size:12px;margin:0 4px;border:none;border-radius:4px;cursor:pointer}
+    .btn-edit{background:#ffc107;color:black}
+    .btn-delete{background:#dc3545;color:white}
+    .chart-container{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;margin:50px 0}
+    .chart-box{flex:1;min-width:300px;max-width:500px}
+    .chart-title{text-align:center;font-size:1.3rem;font-weight:bold;color:#333;margin-bottom:15px}
+    canvas{margin:20px 0;border-radius:10px;box-shadow:0 5px 20px rgba(0,0,0,.1)}
+    #export-csv{display:block;margin:30px auto;padding:14px 32px;font-size:16px;background:#007bff;color:white;border:none;border-radius:8px;cursor:pointer}
+    #export-csv:hover{background:#0056b3}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>DCA Crypto Tracker Pro</h1>
+    <p>Gõ tên/symbol → chọn → thêm/sửa/xóa DCA → xem profit live + VNĐ + tỉ lệ coin</p>
+
+    <form id="dca-form">
+      <input type="date" id="date" required>
+      <div class="search-container">
+        <input type="text" id="coin" placeholder="Tìm coin: eth, btc, sol..." autocomplete="off" required>
+        <div id="suggestions"></div>
+      </div>
+      <input type="number" id="amount" placeholder="Số lượng" step="0.00000001" required>
+      <input type="number" id="price" placeholder="Giá mua USD" step="0.01" required>
+      <button type="submit">Thêm DCA</button>
+    </form>
+
+    <div id="current-price" class="price-display">Giá live: Chưa chọn coin</div>
+
+    <table id="dca-table">
+      <thead>
+        <tr>
+          <th>Ngày</th><th>Coin</th><th>Số lượng</th><th>Giá mua</th><th>Tổng chi</th><th>Giá trị hiện tại</th><th>Profit/Loss</th><th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2"><strong>Tổng coin:</strong> <span id="total-coins">0</span></td>
+          <td colspan="2"><strong>Avg cost:</strong> <span id="avg-cost">0</span> USD</td>
+          <td><strong>Tổng chi:</strong> <span id="total-invested">0</span> USD</td>
+          <td><strong>Giá trị:</strong> <span id="total-value">0</span> USD</td>
+          <td><strong>Profit:</strong> <span id="total-profit">0</span> USD (<span id="profit-pct">0</span>%)</td>
+          <td></td>
+        </tr>
+        <tr class="vnd-row">
+          <td colspan="3"><strong>Tỷ giá:</strong> <span id="usd-rate">1 USD = 25,xxx VNĐ</span></td>
+          <td colspan="5"><strong>Giá trị hiện tại (VNĐ):</strong> <span id="total-value-vnd">0 VNĐ</span></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 2 biểu đồ: đường + tròn -->
+    <div class="chart-container">
+      <div class="chart-box">
+        <div class="chart-title">Lịch sử giá trị Portfolio (USD)</div>
+        <canvas id="portfolio-chart"></canvas>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Tỉ lệ phân bổ các coin hiện tại</div>
+        <canvas id="allocation-chart"></canvas>
+      </div>
+    </div>
+
+    <button id="export-csv">Export CSV Danh mục 1</button>
+  </div>
+
+  <script>
+    let dcaData = JSON.parse(localStorage.getItem('dcaData')||'[]');
+    let lineChart = null;
+    let pieChart = null;
+    let currentPrices = {};
+    let selectedCoin = null;
+    let editIndex = -1;
+    let usdToVndRate = 25000;
+
+    async function updateUsdRate() {
+      try {
+        const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+        const data = await res.json();
+        usdToVndRate = Math.round(data.rates.VND);
+        document.getElementById('usd-rate').textContent = `1 USD = ${usdToVndRate.toLocaleString('vi-VN')} VNĐ`;
+      } catch(e) {
+        document.getElementById('usd-rate').textContent = `1 USD ≈ 25,xxx VNĐ (offline)`;
+      }
+    }
+
+    // Tìm kiếm coin + get price → giữ nguyên
+    document.getElementById('coin').addEventListener('input', e=>{ /* giữ nguyên như cũ */ 
+      const q=e.target.value.trim();
+      if(q.length<2){document.getElementById('suggestions').innerHTML='';return;}
+      fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`)
+        .then(r=>r.json())
+        .then(d=>{
+          const div=document.getElementById('suggestions');div.innerHTML='';
+          d.coins.slice(0,10).forEach(c=>{
+            const item=document.createElement('div');
+            item.className='suggestion-item';
+            item.innerHTML=`<img src="${c.thumb}"><span>${c.name}</span><small>${c.symbol.toUpperCase()}</small>`;
+            item.onclick=()=>{
+              document.getElementById('coin').value=`${c.name} (${c.symbol.toUpperCase()})`;
+              selectedCoin={id:c.id,name:c.name,symbol:c.symbol.toUpperCase()};
+              div.innerHTML='';
+              getPrice(c.id);
+            };
+            div.appendChild(item);
+          });
+        });
+    });
+
+    async function getPrice(id){
+      if(currentPrices[id]){document.getElementById('current-price').textContent=`Giá live: $${currentPrices[id].toFixed(2)} USD`;return;}
+      try{
+        const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`);
+        const d=await r.json();
+        const p=d[id]?.usd||0;
+        currentPrices[id]=p;
+        document.getElementById('current-price').textContent=`Giá live: $${p.toFixed(2)} USD`;
+      }catch(e){}
+    }
+
+    document.getElementById('dca-form').addEventListener('submit', e=>{ /* giữ nguyên */ 
+      e.preventDefault();
+      if(!selectedCoin){alert('Chọn coin đi bạn ơi!');return;}
+      const date=document.getElementById('date').value||new Date().toISOString().split('T')[0];
+      const amount=parseFloat(document.getElementById('amount').value);
+      const price=parseFloat(document.getElementById('price').value);
+      const entry={date,coin:`${selectedCoin.name} (${selectedCoin.symbol})`,coinId:selectedCoin.id,amount,price};
+      if(editIndex>=0){dcaData[editIndex]=entry;editIndex=-1;}else{dcaData.push(entry);}
+      localStorage.setItem('dcaData',JSON.stringify(dcaData));
+      e.target.reset();selectedCoin=null;
+      document.getElementById('current-price').textContent='Giá live: Chưa chọn coin';
+      render();
+    });
+
+    function render(){
+      const tbody=document.querySelector('#dca-table tbody');tbody.innerHTML='';
+      let totCoin=0,totInvest=0,totValue=0;
+      const coinValues = {}; // cho pie chart
+
+      dcaData.forEach((d,i)=>{
+        const now=currentPrices[d.coinId]||0;
+        const val=d.amount*now; const prof=val-d.amount*d.price;
+        totCoin+=d.amount; totInvest+=d.amount*d.price; totValue+=val;
+
+        if(!coinValues[d.coin]) coinValues[d.coin] = 0;
+        coinValues[d.coin] += val;
+
+        const tr=document.createElement('tr');
+        tr.innerHTML=`
+          <td>${d.date}</td><td>${d.coin}</td><td>${d.amount.toFixed(8)}</td>
+          <td>$${d.price.toFixed(2)}</td><td>$${(d.amount*d.price).toFixed(2)}</td>
+          <td>$${val.toFixed(2)}</td>
+          <td style="color:${prof>=0?'#28a745':'#dc3545'}">$${prof>=0?'+':''}${prof.toFixed(2)}</td>
+          <td>
+            <button class="btn-small btn-edit" onclick="editRow(${i})">Sửa</button>
+            <button class="btn-small btn-delete" onclick="deleteRow(${i})">Xóa</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+
+      const avg=totCoin?totInvest/totCoin:0;
+      const profit=totValue-totInvest;
+      const pct=totInvest?profit/totInvest*100:0;
+
+      document.getElementById('total-coins').textContent=totCoin.toFixed(8);
+      document.getElementById('avg-cost').textContent=avg.toFixed(2);
+      document.getElementById('total-invested').textContent=totInvest.toFixed(2);
+      document.getElementById('total-value').textContent=totValue.toFixed(2);
+      document.getElementById('total-profit').textContent=profit>=0?'+'+profit.toFixed(2):profit.toFixed(2);
+      document.getElementById('profit-pct').textContent=(pct>=0?'+' :'') + pct.toFixed(2)+'%';
+      document.getElementById('total-value-vnd').textContent = (totValue * usdToVndRate).toLocaleString('vi-VN', {minimumFractionDigits: 0, maximumFractionDigits: 0}) + ' VNĐ';
+
+      // Biểu đồ đường
+      const ctxLine = document.getElementById('portfolio-chart').getContext('2d');
+      const sorted=[...dcaData].sort((a,b)=>new Date(a.date)-new Date(b.date));
+      let cI=0,cV=0; const dI=[],dV=[];
+      sorted.forEach(d=>{cI+=d.amount*d.price; cV+=d.amount*(currentPrices[d.coinId]||0); dI.push(cI); dV.push(cV);});
+      if(lineChart) lineChart.destroy();
+      lineChart = new Chart(ctxLine,{type:'line',data:{labels:sorted.map(d=>d.date),datasets:[
+        {label:'Tổng chi (USD)',data:dI,borderColor:'#007bff',tension:0.3},
+        {label:'Giá trị hiện tại (USD)',data:dV,borderColor:'#28a745',tension:0.3}
+      ]},options:{responsive:true}});
+
+      // Biểu đồ tròn tỉ lệ coin
+      const ctxPie = document.getElementById('allocation-chart').getContext('2d');
+      const labels = Object.keys(coinValues);
+      const data = Object.values(coinValues);
+      const colors = ['#007bff','#28a745','#ffc107','#dc3545','#6f42c1','#fd7e14','#20c997','#e83e8c','#17a2b8','#6610f2'];
+
+      if(pieChart) pieChart.destroy();
+      pieChart = new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels.map(l => `${l.split(' (')[0]} ($${(coinValues[l]).toFixed(0)})`) : ['Chưa có dữ liệu'],
+          datasets: [{
+            data: data.length ? data : [1],
+            backgroundColor: colors.slice(0, data.length),
+            borderWidth: 3,
+            borderColor: '#fff'
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { size: 13 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const val = ctx.parsed;
+                  const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+                  const pct = total ? (val/total*100).toFixed(1) : 0;
+                  return `${ctx.label.split(' (')[0]}: $${val.toFixed(0)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Các hàm còn lại giữ nguyên
+    window.editRow=i=>{ /* giữ nguyên */ 
+      const d=dcaData[i];
+      document.getElementById('date').value=d.date;
+      document.getElementById('coin').value=d.coin;
+      document.getElementById('amount').value=d.amount;
+      document.getElementById('price').value=d.price;
+      selectedCoin={id:d.coinId};
+      getPrice(d.coinId);
+      editIndex=i;
+    };
+    window.deleteRow=i=>{if(confirm('Xóa lần DCA này luôn nha?')){dcaData.splice(i,1);localStorage.setItem('dcaData',JSON.stringify(dcaData));render();}};
+
+    async function updatePrices(){
+      if(!dcaData.length)return;
+      const ids=[...new Set(dcaData.map(d=>d.coinId))].join(',');
+      try{
+        const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+        const d=await r.json();
+        Object.keys(d).forEach(id=>currentPrices[id]=d[id].usd);
+        render();
+      }catch(e){}
+    }
+
+    async function updateAll(){await updateUsdRate();await updatePrices();}
+    setInterval(updateAll, 30000);
+
+    document.getElementById('export-csv').onclick=()=>{
+      let csv="Ngày,Coin,Số lượng,Giá mua,Tổng chi\n";
+      dcaData.forEach(d=>csv+=`${d.date},${d.coin},${d.amount},${d.price},${(d.amount*d.price).toFixed(2)}\n`);
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+      a.download='DCA_DanhMuc1.csv';a.click();
+    };
+
+    updateAll(); render();
+  </script>
+</body>
+</html>
